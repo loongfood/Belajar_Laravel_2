@@ -1,4 +1,6 @@
 <?php
+// routes/web.php
+
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -54,6 +56,7 @@ Route::resource('products', ProductController::class);
 Route::resource('categories', CategoryController::class);
 
 
+
 Route::resource('orders', OrderController::class)
     ->except(['create', 'edit']);
 
@@ -72,3 +75,4 @@ Route::redirect('/old-url', '/new-url', 301);
 Route::fallback(function () {
     return response()->view('errors.404', [], 404);
 });
+

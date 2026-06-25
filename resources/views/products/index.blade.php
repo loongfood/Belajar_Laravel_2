@@ -71,14 +71,14 @@
                         Semua Kategori
                     </option>
 
-                    @foreach ($categories as $cat)
-                        <option
-                            value="{{ $cat->id }}"
-                            {{ request('category_id') == $cat->id ? 'selected' : '' }}
-                        >
-                            {{ $cat->name }}
-                        </option>
-                    @endforeach
+                  @foreach ($categories as $id => $name)
+                         <option
+                             value="{{ $id }}"
+                             {{ request('category_id') == $id ? 'selected' : '' }}
+    >
+                             {{ $name }}
+                         </option>
+                @endforeach
                 </select>
             </div>
 
@@ -264,23 +264,20 @@
 
     {{-- Pagination --}}
     @if ($products->hasPages())
-        <div
-            class="card-footer bg-white border-top d-flex justify-content-between align-items-center py-3 px-4"
-        >
-            <div class="text-muted small">
-                Menampilkan
-                <strong>{{ $products->firstItem() }}</strong>
-                –
-                <strong>{{ $products->lastItem() }}</strong>
+        {{-- resources/views/products/index.blade.php --}}
 
-                dari
 
-                <strong>{{ $products->total() }}</strong>
-                produk
-            </div>
+{{-- Info dan Link Pagination --}}
+<div class="d-flex justify-content-between align-items-center mt-3">
+    <small class="text-muted">
+        Menampilkan {{ $products->firstItem() }}–{{ $products->lastItem() }}
+        dari {{ $products->total() }} produk
+    </small>
+    {{-- withQueryString() mempertahankan parameter filter di URL --}}
+    {{ $products->withQueryString()->links() }}
+</div>
 
-            {{ $products->links('pagination::bootstrap-5') }}
-        </div>
+
     @endif
 
 </div>

@@ -16,27 +16,33 @@ use Illuminate\Support\Facades\Storage;
 class ProductController extends Controller
 {
     // GET /products- tampilkan semua produk
-    public function index(Request $request): View
-    {
-        $search     = $request->input('search', '');
-        $categoryId = $request->input('category_id');
-        $sortBy     = $request->input('sort_by', 'created_at');
-        $sortOrder  = $request->input('sort_order', 'desc');
+    // Controller — menggunakan paginate()
+public function index(Request $request): View
+{
+    $query = Product::with('category')->latest();
 
-
-        $products = Product::with('category')
-            ->when($search,
-                fn ($q) => $q->where('name', 'LIKE', "%{$search}%"))
-            ->when($categoryId,
-                fn ($q) => $q->where('category_id', $categoryId))
-            ->orderBy($sortBy, $sortOrder)
-            ->paginate(10)
-            ->withQueryString();
-
-
-        $categories = Category::orderBy('name')->get();
-        return view('products.index', compact('products', 'categories', 'search'));
+    // Filter berdasarkan pencarian
+    if ($request->filled('search')) {
+        $query->where('name', 'like', '%' . $request->search . '%')
+              ->orWhere('description', 'like', '%' . $request->search . '%');
     }
+
+    // Filter berdasarkan kategori
+    if ($request->filled('category')) {
+        $query->where('category_id', $request->category);
+    }
+
+    // Filter berdasarkan status
+    if ($request->filled('status')) {
+        $query->where('status', $request->status);
+    }
+
+    $products   = $query->paginate(15);
+    $categories = Category::active()->pluck("name", "id");
+
+    return view('products.index', compact('products', 'categories'));
+}
+
 
 
     // GET /products/create- form tambah produk
@@ -49,22 +55,23 @@ class ProductController extends Controller
 
 
     // POST /products- simpan produk baru
-    public function store(StoreProductRequest $request): RedirectResponse
-    {
-        $data = $request->validated();
+   public function store(StoreProductRequest $request): RedirectResponse
+{
+    // $request sudah tervalidasi otomatis
+    // Jika gagal validasi, Laravel redirect kembali dengan error
 
-            if ($request->hasFile("image")) {
-            $data['image'] = $request->file('image')
-                ->store('products', 'public');
+    $data = $request->validated(); // hanya field yang lolos validasi
+
+    $data['slug'] = Str::slug($data['name']);
+
+    if ($request->hasFile("image")) {
+        $data['image'] = $request->file('image')->store('products', 'public');
     }
 
-        $data['slug'] = Str::slug($data['name']) . '-' . Str::random(5);
+    Product::create($data);
 
-        $product = Product::create($data);
-
-        return redirect()->route('products.index')
-            ->with('success', "Produk \"{$product->name}\" berhasil ditambahkan!");
-    }
+    return to_route('products.index')->with('success', 'Produk berhasil ditambahkan!');
+}
 
     // GET /products/{product}- detail produk
     public function show(Product $product): View
@@ -87,39 +94,64 @@ class ProductController extends Controller
 
 
     // PUT /products/{product}- update produk
-    public function update(Request $request, Product $product): RedirectResponse
-    {
+    // CARA 1: update() mass assignment
+
+public function update(Request $request, Product $product): RedirectResponse {
         $validated = $request->validate([
-            'name'  => 'required|string|min:3|max:200',
-            'price' => 'required|numeric|min:0',
-            'stock' => 'required|integer|min:0',
+            'name'        => 'required|string|min:3|max:200',
+            'category_id' => 'required|exists:categories,id',
+            'price'       => 'required|numeric|min:0',
+            'stock'       => 'required|integer|min:0',
+            'description' => 'nullable|string|max:5000',
+            'status'      => 'required|in:active,inactive,draft',
+            'image'       => 'nullable|image|mimes:jpeg,png,webp|max:2048',
         ]);
 
-
+        // Update gambar jika ada file baru
         if ($request->hasFile('image')) {
+
+            // Hapus gambar lama
             if ($product->image) {
                 Storage::disk('public')->delete($product->image);
             }
-            $validated['image'] = $request->file('image')
+
+            $validated['image'] = $request
+                ->file('image')
                 ->store('products', 'public');
         }
 
-
         $product->update($validated);
-        return redirect()->route('products.index')
-            ->with('success', "Produk \"{$product->name}\" berhasil diperbarui!");
+
+        return redirect()
+            ->route('products.index')
+            ->with(
+                'success',
+                "Produk \"{$product->name}\" berhasil diperbarui!"
+            );
     }
+
+
 
 
     // DELETE /products/{product}- hapus produk
     public function destroy(Product $product): RedirectResponse
     {
         $nama = $product->name;
+
+        // Hapus gambar dari storage
         if ($product->image) {
             Storage::disk('public')->delete($product->image);
         }
+
         $product->delete();
-        return redirect()->route('products.index')
-            ->with('success', "Produk \"{$nama}\" berhasil dihapus.");
+
+        return redirect()
+            ->route('products.index')
+            ->with(
+                'success',
+                "Produk \"{$nama}\" berhasil dihapus."
+            );
     }
+
+
 }
